@@ -1,4 +1,5 @@
 (function() {
+
   'use strict';
 
   angular
@@ -397,8 +398,10 @@
         vmd.data.flag_html=true;
         vmd.data.show_pdf=!data.esDispositivoMovil;
         if (data.esDispositivoMovil) {
+        setTimeout(function() {
             Util.loadCanvas(data.pdf_buffer, '#canvasContainer');
-        }
+        }, 800);
+      }
 
         //funciones
 
@@ -485,28 +488,27 @@
     function verObservaciones(event) {
         var data = {
             observacion: vm.doc.observaciones || 'El documento esta mal'
-        }
+        };
         var config = {
             event: event,
             data: data,
-            controller: ['$scope', 'data', 'mdPanelRef',PanelItemController],
+            controller: ['$scope', 'data', 'mdPanelRef', PanelItemController],
             templateUrl: 'app/modules/plantillasFormly/documentos/documento/observacion.panel.html'
         };
-        Panel.show(config);
+        if (typeof $mdPanel !== 'undefined') {
+            $mdPanel.open(config);
+        }
     }
 
     function PanelItemController($scope, data, mdPanelRef) {
         var vmp = $scope;
         vmp.observacion = data.observacion;
 
-        //cargamos funciones
         vmp.closePanel = closePanel;
 
         function closePanel() {
             mdPanelRef && mdPanelRef.close().then(function() { mdPanelRef.destroy(); });
         }
     }
-
-
   }
 })();
