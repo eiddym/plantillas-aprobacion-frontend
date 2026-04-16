@@ -24,9 +24,10 @@
               if (datos_enviar.esDocumentoExterno) vm.flag_html=false;
               vm.show_pdf=!datos_enviar.esDispositivoMovil;
                if (datos_enviar.esDispositivoMovil) {
+            setTimeout(function() {
                 Util.loadCanvas(datos_enviar.pdf_buffer, '#canvasContainer');
-            }
-              //funciones
+            }, 500);
+         }    //funciones
               vm.verHtml = function(){ vm.flag_html=true; }
               vm.verPdf = function(){ vm.flag_html=false; }
               vm.load = true;

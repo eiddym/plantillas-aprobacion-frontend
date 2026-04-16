@@ -5,11 +5,11 @@
                 <div class="md-toolbar-tools">
                     <h2><md-icon>picture_as_pdf</md-icon> Vista previa</h2>
                     <span flex></span>
-                    <md-button class="md-icon-button" aria-label="Ver pdf" ng-click="vistaPdf.verPdf()" ng-show="vistaPdf.flag_html">
+                    <md-button class="md-icon-button" aria-label="Ver pdf" ng-click="vistaPdf.verPdf()" ng-if="vistaPdf.flag_html">
                         <md-tooltip>Ver PDF</md-tooltip>
                         <md-icon aria-label="Close dialog">picture_as_pdf</md-icon>
                     </md-button>
-                    <md-button class="md-icon-button" aria-label="Ver html" ng-click="vistaPdf.verHtml()" ng-show="!vistaPdf.flag_html">
+                    <md-button class="md-icon-button" aria-label="Ver html" ng-click="vistaPdf.verHtml()" ng-if="!vistaPdf.flag_html">
                         <md-tooltip>Ver html</md-tooltip>
                         <md-icon aria-label="Close dialog">code</md-icon>
                     </md-button>
