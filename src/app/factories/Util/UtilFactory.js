@@ -326,39 +326,92 @@
 
             return types;
         }
-        /**
-         * Funcion para cargar pdf a un canvas
-         * @param {texto o array} url data del pdf a renderizar
-         * @param {texto} idCanvasContainer selectorID del div padre
-         */
 
-         /* eslint-disable */
-        function loadCanvas(url, idCanvasContainer) {
-            PDFJS.workerSrc = $injector.get('backUrl') + 'flibs/pdfjs/pdf.worker.js';
-            var scale= 1.5;  //"zoom" factor for the PDF
-            function renderPage(page) {
-                var viewport = page.getViewport(scale);
-                var canvas = document.createElement('canvas');
-                var ctx = canvas.getContext('2d');
-                var renderContext = {
-                    canvasContext: ctx,
-                    viewport: viewport
-                };
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-                canvas.style = "width:100%; height:100%;";
+    function loadCanvas(url, idCanvasContainer) {
+    console.log("===> EJECUTANDO VISOR VERSION FINAL 2026 <====");
 
-                document.querySelector(idCanvasContainer).appendChild(canvas);
-                page.render(renderContext);
-            }
-
-            function renderPages(pdfDoc) {
-                for(var num = 1; num <= pdfDoc.numPages; num++)
-                    pdfDoc.getPage(num).then(renderPage);
-            }
-            PDFJS.disableWorker = true;
-            PDFJS.getDocument(url).then(renderPages);
-        }
-        /* eslint-enable */
+    var container = document.querySelector(idCanvasContainer);
+    if (!container) {
+        console.warn("loadCanvas: contenedor no encontrado:", idCanvasContainer);
+        return;
     }
-  })();
+    container.innerHTML = '';
+
+    // ── NO tocar workerSrc ni disableWorker ──────────────────────────
+    // El workerSrc ya está configurado en index.html apuntando al CDN.
+    // Sobreescribirlo aquí es la causa del error WorkerMessageHandler.
+    // ─────────────────────────────────────────────────────────────────
+
+    // Convertir base64 a Uint8Array
+    var pdfData;
+    if (typeof url === 'string') {
+        var base64String = url.indexOf('base64,') !== -1
+            ? url.split('base64,')[1]
+            : url;
+        try {
+            var binaryString = window.atob(base64String);
+            var bytes = new Uint8Array(binaryString.length);
+            for (var i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            pdfData = { data: bytes };
+        } catch (e) {
+            console.error("Error decodificando base64:", e);
+            return;
+        }
+    } else {
+        pdfData = url; // ya es Uint8Array o ArrayBuffer
+    }
+
+function renderPage(page) {
+    var containerWidth = container.offsetWidth
+                      || container.parentElement && container.parentElement.offsetWidth
+                      || container.closest('md-card-content') && container.closest('md-card-content').offsetWidth
+                      || 600;
+
+    var unscaledViewport = page.getViewport({ scale: 1 });
+    var scale            = (containerWidth * 0.95) / unscaledViewport.width;
+    var viewport         = page.getViewport({ scale: scale });
+
+    var outputScale = window.devicePixelRatio || 1;
+
+    var canvas = document.createElement('canvas');
+    var ctx    = canvas.getContext('2d');
+
+    canvas.width        = Math.floor(viewport.width  * outputScale);
+    canvas.height       = Math.floor(viewport.height * outputScale);
+    canvas.style.width  = '100%';
+    canvas.style.height = 'auto';
+    canvas.style.display = 'block';
+    canvas.style.marginBottom = '8px';
+
+    container.appendChild(canvas);
+
+    page.render({
+        canvasContext: ctx,
+        transform: outputScale !== 1
+            ? [outputScale, 0, 0, outputScale, 0, 0]
+            : null,
+        viewport: viewport
+    });
+}
+
+    var pdfLib = window.pdfjsLib || window.PDFJS;
+    if (!pdfLib || !pdfLib.getDocument) {
+        console.error("loadCanvas: pdfjsLib no disponible");
+        return;
+    }
+
+    pdfLib.getDocument(pdfData).promise.then(function(pdfDoc) {
+        console.log("PDF leído con éxito. Páginas:", pdfDoc.numPages);
+        for (var num = 1; num <= pdfDoc.numPages; num++) {
+            pdfDoc.getPage(num).then(renderPage);
+        }
+    }).catch(function(err) {
+        console.error("Error al leer PDF:", err);
+    });
+}
+
+        return factory;
+    }
+})();
