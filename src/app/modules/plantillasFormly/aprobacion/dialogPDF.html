@@ -4,11 +4,11 @@
       <div class="md-toolbar-tools">
           <h2><md-icon>picture_as_pdf</md-icon> Documento creado por {{data.nombres +' '+ data.apellidos}}</h2>
           <span flex></span>
-          <md-button class="md-icon-button" aria-label="Ver pdf" ng-click="verPdf()" ng-show="data.flag_html">
+          <md-button class="md-icon-button" aria-label="Ver pdf" ng-click="verPdf()" ng-if="data.flag_html">
               <md-tooltip>Ver PDF</md-tooltip>
               <md-icon aria-label="Close dialog">picture_as_pdf</md-icon>
           </md-button>
-          <md-button class="md-icon-button" aria-label="Ver html" ng-click="verHtml()" ng-show="!data.flag_html">
+          <md-button class="md-icon-button" aria-label="Ver html" ng-click="verHtml()" ng-if="!data.flag_html">
               <md-tooltip>Ver html</md-tooltip>
               <md-icon aria-label="Close dialog">code</md-icon>
           </md-button>
@@ -80,7 +80,7 @@
           </div>
       </div>
 
-      <div ng-show="data.flag_html" bind-html-compile="data.html"></div>
+      <div ng-if="data.flag_html" bind-html-compile="data.html"></div>
       <iframe class="iframe-pdf" src="{{data.pdf}}" style="width:100%; height:600px; border: none;" ng-if="data.show_pdf && !data.flag_html" allowfullscreen></iframe>
       <div id="canvasContainer" ng-show="!data.show_pdf && !data.flag_html"></div>
 
