@@ -35,7 +35,9 @@ gulp.task('html', ['inject', 'partials'], function () {
   };
 
   var htmlFilter = $.filter('*.html', { restore: true });
-  var jsFilter = $.filter('**/*.js', { restore: true });
+  var filter = require('gulp-filter');
+var noPdfFilter = filter(['**/*.js', '!**/pdf*.js'], { restore: true });
+var jsFilter = $.filter('**/*.js', { restore: true });
   var cssFilter = $.filter('**/*.css', { restore: true });
 
   return gulp.src(path.join(conf.paths.tmp, '/serve/*.html'))
@@ -44,9 +46,11 @@ gulp.task('html', ['inject', 'partials'], function () {
     .pipe(jsFilter)
     .pipe($.sourcemaps.init())
     .pipe($.ngAnnotate())
+    .pipe(noPdfFilter)
     .pipe($.uglify({ preserveComments: $.uglifySaveLicense })).on('error', conf.errorHandler('Uglify'))
     .pipe($.rev())
     .pipe($.sourcemaps.write('maps'))
+    .pipe(noPdfFilter.restore)
     .pipe(jsFilter.restore)
     .pipe(cssFilter)
     // .pipe($.sourcemaps.init())
@@ -102,4 +106,11 @@ gulp.task('clean', function () {
   return $.del([path.join(conf.paths.dist, '/'), path.join(conf.paths.tmp, '/')]);
 });
 
-gulp.task('build', ['html', 'fonts', 'other', 'oauth']);
+
+gulp.task('copy-pdf-worker', function () {
+  return gulp.src([
+    'bower_components/pdf.js-viewer/pdf.worker.js'
+  ])
+  .pipe(gulp.dest(path.join(conf.paths.dist, '/lib')));
+});
+gulp.task('build', ['html', 'fonts', 'other', 'oauth', 'copy-pdf-worker']);
