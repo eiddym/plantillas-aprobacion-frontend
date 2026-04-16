@@ -136,20 +136,25 @@ function DocumentoFactory(DataService, restUrl, backUrl, Datetime, UtilFormly, M
         vmd.data.pdf=data.pdf;
         vmd.data.flag_html=true;
         vmd.data.firmas=data.firmas || [];
-        vmd.data.show_pdf=!data.esDispositivoMovil;
-        if (data.esDispositivoMovil) {
-            Util.loadCanvas(data.pdf_buffer, '#canvasContainer');
-        }
+        vmd.data.show_pdf = !data.esDispositivoMovil;
+        vmd._pdf_buffer = data.pdf_buffer; // guardar para renderizar al cambiar vista
 
-        //funciones
+    //funciones
         vmd.mostrarPdf = function (id, sw){ if(sw) showPdfx(id); else showPdfId(id, false); }
         vmd.cerrar = function (){ $mdDialog.cancel(); }
-        vmd.verHtml = function(){ vmd.data.flag_html=true; }
-        vmd.verPdf = function(){ vmd.data.flag_html=false; }
+        vmd.verHtml = function(){ vmd.data.flag_html = true; }
+        vmd.verPdf = function(){
+            vmd.data.flag_html = false;
+            if (!vmd.data.show_pdf && vmd._pdf_buffer) {
+                // Esperar a que Angular muestre el canvasContainer en el DOM
+                setTimeout(function() {
+                    Util.loadCanvas(vmd._pdf_buffer, '#canvasContainerDialog');
+                }, 300);
+            }
+        };
+
 
     }
-
-
     /**
       Funcion que muestra el historial del flujo del documento
       @param {Evento} ev Evento que se activa al hacer click

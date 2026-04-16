@@ -3,11 +3,11 @@
       <div class="md-toolbar-tools">
           <h2><md-icon>picture_as_pdf</md-icon> Vista previa</h2>
           <span flex></span>
-          <md-button class="md-icon-button" aria-label="Ver pdf" ng-click="verPdf()" ng-show="data.flag_html">
+          <md-button class="md-icon-button" aria-label="Ver pdf" ng-click="verPdf()" ng-if="data.flag_html">
               <md-tooltip>Ver PDF</md-tooltip>
               <md-icon aria-label="Close dialog">picture_as_pdf</md-icon>
           </md-button>
-          <md-button class="md-icon-button" aria-label="Ver html" ng-click="verHtml()" ng-show="!data.flag_html">
+          <md-button class="md-icon-button" aria-label="Ver html" ng-click="verHtml()" ng-if="!data.flag_html">
               <md-tooltip>Ver html</md-tooltip>
               <md-icon aria-label="Close dialog">code</md-icon>
           </md-button>
@@ -24,10 +24,10 @@
       <md-tooltip>{{item.firmante}}</md-tooltip>
     </div>
   </div>
-  <md-dialog-content class="md-dialog-content">
-     <div ng-show="data.flag_html" bind-html-compile="data.html"></div>
+  <md-dialog-content class="md-dialog-content" style="max-height:none; overflow-y:auto; padding:8px;">
+     <div ng-if="data.flag_html" bind-html-compile="data.html"></div>
     <iframe class="iframe-pdf" src="{{data.pdf}}" style="width:100%; height:600px; border: none;" ng-if="data.show_pdf && !data.flag_html" allowfullscreen></iframe>
-    <div id="canvasContainer" ng-show="!data.flag_html"></div>
+    <div id="canvasContainerDialog" ng-if="!data.flag_html" style="width:100%; min-height:400px; height:auto; overflow-y:visible;"></div>
 
   </md-dialog-content>
 

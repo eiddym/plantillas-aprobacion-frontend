@@ -72,3 +72,15 @@
     border-radius: 6px;
   }
 }
+
+/* Canvas responsivo en dialog PDF */
+#canvasContainerDialog canvas {
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+}
+
+#canvasContainerDialog {
+    height: 60vh;
+    overflow-y: auto;
+}
