@@ -245,16 +245,34 @@
           es_respuesta: vm.sw_es_respuesta
       };
 
-      DataService.save( restUrl+'plantillasFormly/documento/', documento)
+      return DataService.save(restUrl + 'plantillasFormly/documento/', documento)
       .then(function (respuesta) {
-        if (respuesta) {
-          if(!sw_location){
-              Message.show(respuesta.tipoMensaje, respuesta.mensaje);
-              $location.path('documentos');
-              Storage.removeSession('pl');
-          }else if(vm.id_documento==0) $location.path('documento/'+respuesta.datos.id_documento);
+        if (!respuesta || !respuesta.datos) {
+          throw new Error('El servidor no devolvió los datos del documento guardado.');
         }
-          vm.enviarEjecutandose=0;
+
+        // Cuando el borrador era nuevo, desde este momento ya existe en BD.
+        if (vm.id_documento == 0 && respuesta.datos.id_documento) {
+          vm.id_documento = respuesta.datos.id_documento;
+        }
+
+        if (!sw_location) {
+          Message.show(respuesta.tipoMensaje, respuesta.mensaje);
+          $location.path('documentos');
+          Storage.removeSession('pl');
+        } else if (vm.id_documento && vm.id_documento != 0) {
+          // Solo cambia de ruta en la primera creación.
+          if (documento.id === undefined) {
+            $location.path('documento/' + vm.id_documento);
+          }
+        }
+
+        vm.enviarEjecutandose = 0;
+        return respuesta;
+      })
+      .catch(function (error) {
+        vm.enviarEjecutandose = 0;
+        throw error;
       });
     }
 

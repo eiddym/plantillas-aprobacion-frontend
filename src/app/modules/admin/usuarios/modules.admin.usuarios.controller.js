@@ -24,11 +24,11 @@
           delete:false
         };
 
-        vm.buttonAgregar = {
-            tooltip: 'Syncronizar todos los datos con ldap',
-            icon: 'cached',
-            onclick: Syncronizar
-        };
+        //vm.buttonAgregar = {
+            //tooltip: 'Syncronizar todos los datos con ldap',
+            //icon: 'cached',
+            //onclick: Syncronizar
+        //};
 
         function Syncronizar(ev) {
             $log.log("Sin servicio", ev);
@@ -167,7 +167,7 @@
             var usuario={
               usuario:vmd.data.usuario,
               fid_unidad:vmd.data.fid_unidad,
-              contrasena:" ",//vmd.data.contrasena, //Se utiliza la contraseña del LDAP
+              // La contraseña local será generada exclusivamente por el backend.
               numero_documento:vmd.data.numero_documento,
               nombres:vmd.data.nombres,
               apellidos:vmd.data.apellidos,

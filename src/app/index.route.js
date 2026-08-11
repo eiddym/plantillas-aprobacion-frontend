@@ -20,6 +20,14 @@
         controller: 'UsuariosController',
         controllerAs: 'usuarios'
       })
+      // --- INICIO DE NUEVA RUTA DE UNIDADES ---
+      .state('unidad', {
+        url: '/unidad',
+        templateUrl: 'app/modules/admin/unidades/unidad.html',
+        controller: 'UnidadController',
+        controllerAs: 'vm'
+      })
+      // --- FIN DE NUEVA RUTA DE UNIDADES ---
       .state('menu', {
         url: '/menu',
         templateUrl: 'app/modules/seguridad/menu/modules.seguridad.menu.html',

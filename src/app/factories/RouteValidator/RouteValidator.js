@@ -81,6 +81,9 @@
                 "menu": {
                     "/menu": true
                 },
+                "unidad": {
+                    "/unidad": true
+                },
                 "documentos": {
                     "/documentos": true,
                     "/documento/:idDocumento": true

@@ -1,27 +1,41 @@
 (function() {
-    'use strict'
+    'use strict';
 
     angular
     .module('app')
-    .factory('ExpirationTime', ['Storage', 'Message', '$interval', '$auth', '$location', '$mdDialog', 'DataService', 'restUrl', ExpirationTimeFactory]);
+    .factory('ExpirationTime', [
+        'Storage',
+        'Message',
+        '$interval',
+        '$auth',
+        '$location',
+        '$mdDialog',
+        'DataService',
+        'restUrl',
+        '$document',
+        '$q',
+        ExpirationTimeFactory
+    ]);
 
     /** @ngInject */
-    function ExpirationTimeFactory(Storage, Message, $interval, $auth, $location, $mdDialog, DataService, restUrl) {
+    function ExpirationTimeFactory(
+        Storage,
+        Message,
+        $interval,
+        $auth,
+        $location,
+        $mdDialog,
+        DataService,
+        restUrl,
+        $document,
+        $q
+    ) {
+        var IDLE_MINUTES = 15;
+        var WARNING_SECONDS = 120;
+        var AUTO_SAVE_MINUTES = 10;
+        var ACTIVITY_THROTTLE_MS = 10000;
+        var TOKEN_REFRESH_MS = 5 * 60 * 1000;
 
-        /**
-            Factory que se encargara de controlar el tiempo de expiración de la sesion de usuario.
-            interval: funcion que se repite cada segundo
-            time: el tiempo que se que tiende a disminuir hasta cero si no se apreta alguna tecla o se hace un click
-            init: funcion que inicializara a la funcion interval y el tiempo time
-            stopInterval: funcion que cancela la funcion interval y la vuelve indefinida
-            refreshToken: funcion que refresca el tiempo time, esta funcion se activa al entrar a la ruta documento/:idDocumento
-            guardar: funcion que se manda desde documento/:idDocumento
-            autoSaveInterval: funcion que se repite cada 10 minutos y activa a guardar,
-            initAutoSave: iniciar el autoguardado,
-            stopAutoSave: cancelar el autoguardado,
-            getExpirationTime: obtener el tiempo de expiracion,
-            logout: funcion desloguearse del sistema
-        */
         var factory = {
             interval: undefined,
             time: null,
@@ -35,75 +49,231 @@
             getExpirationTime: getExpirationTime,
             logout: logout
         };
+
         var fac = factory;
+        var lastActivity = null;
+        var lastActivityEvent = 0;
+        var lastTokenRefresh = 0;
+        var warningShown = false;
+        var logoutInProgress = false;
+        var pendingSave = null;
+        var activityEvents = 'click keydown touchstart scroll mousemove';
+
         return factory;
 
-        function init(){
-            if(angular.isUndefined(fac.interval)){
-                fac.time = getExpirationTime()*60;
-                fac.interval = $interval(function () {
-                    fac.time--;
-                    if (fac.time == 10 && $location.url().indexOf('/documento/') && angular.isDefined(fac.autoSaveInterval)) fac.guardar(false, true);
-                    if (fac.time <= 0 || $location.url().indexOf('/login')==0)  logout(true);
-                }, 1000)
+        function init() {
+            if (angular.isDefined(fac.interval)) {
+                return;
+            }
+
+            lastActivity = Date.now();
+            lastActivityEvent = 0;
+            lastTokenRefresh = 0;
+            warningShown = false;
+            logoutInProgress = false;
+            pendingSave = null;
+
+            $document.on(activityEvents, activityHandler);
+
+            fac.time = IDLE_MINUTES * 60;
+
+            fac.interval = $interval(function() {
+                checkInactivity();
+            }, 1000);
+        }
+
+        function checkInactivity() {
+            if (!lastActivity) {
+                lastActivity = Date.now();
+            }
+
+            var elapsed = Math.floor((Date.now() - lastActivity) / 1000);
+            fac.time = (IDLE_MINUTES * 60) - elapsed;
+
+            if (fac.time <= WARNING_SECONDS && !warningShown) {
+                warningShown = true;
+
+                Message.warning(
+                    'Su sesión finalizará en aproximadamente 2 minutos por inactividad. Se guardará el documento antes de cerrar la sesión.',
+                    null,
+                    0
+                );
+
+                pendingSave = saveBeforeLogout();
+            }
+
+            if (fac.time <= 0) {
+                logout(true);
+            }
+        }
+
+        function activityHandler(event) {
+            if (!angular.isDefined(fac.interval) || logoutInProgress) {
+                return;
+            }
+
+            var now = Date.now();
+
+            if (
+                event &&
+                event.type === 'mousemove' &&
+                now - lastActivityEvent < ACTIVITY_THROTTLE_MS
+            ) {
+                return;
+            }
+
+            lastActivityEvent = now;
+            lastActivity = now;
+            fac.time = IDLE_MINUTES * 60;
+            warningShown = false;
+
+            if (now - lastTokenRefresh >= TOKEN_REFRESH_MS) {
+                lastTokenRefresh = now;
+                refreshToken();
             }
         }
 
         function getExpirationTime() {
-             return angular.isDefined($auth.getPayload())? $auth.getPayload().tiempo : 0 ;
-         }
+            var payload = $auth.getPayload();
+
+            if (payload && angular.isNumber(payload.tiempo)) {
+                return payload.tiempo;
+            }
+
+            return IDLE_MINUTES;
+        }
 
         function stopInterval() {
-            if(angular.isDefined(fac.interval)) {
+            if (angular.isDefined(fac.interval)) {
                 $interval.cancel(fac.interval);
                 fac.interval = undefined;
             }
+
+            $document.off(activityEvents, activityHandler);
         }
 
         function stopAutoSave() {
-            if(angular.isDefined(fac.autoSaveInterval)) {
+            if (angular.isDefined(fac.autoSaveInterval)) {
                 $interval.cancel(fac.autoSaveInterval);
                 fac.autoSaveInterval = undefined;
             }
         }
 
         function initAutoSave(funcionGuardar, enviado) {
-            fac.guardar = angular.isFunction(funcionGuardar)? funcionGuardar: function(x,y){};  // eslint-disable-line no-unused-vars
-            if(angular.isUndefined(fac.autoSaveInterval)){
-                // la funcion interval se activara cada 10 minutos--> 10*60 = 600, tiempo en miliseconds 600*1000=600000
-                fac.autoSaveInterval = $interval(function () {
-                    fac.guardar(false, true);
-                }, 600000); //
+            fac.guardar = angular.isFunction(funcionGuardar)
+                ? funcionGuardar
+                : function() {
+                    return $q.when();
+                };
+
+            if (enviado) {
+                stopAutoSave();
+                return;
             }
-            if(enviado) stopAutoSave();
+
+            if (angular.isUndefined(fac.autoSaveInterval)) {
+                fac.autoSaveInterval = $interval(function() {
+                    if (fac.time > WARNING_SECONDS && !logoutInProgress) {
+                        saveDocument(false);
+                    }
+                }, AUTO_SAVE_MINUTES * 60 * 1000);
+            }
+
             refreshToken();
         }
 
-        /*
-            Funcion logout que limpia la session de usuario y redirecciona a la vista login
-            se activa cuando el tiempo de expiracion es igual a 0 o menor
-        */
-        function logout (sw_inactive) {
-            fac.stopInterval();
-            if(sw_inactive) Message.warning('Su sesión ha sido cerrada automáticamente después de ' + getExpirationTime() + ' minutos, tiempo que dura la sesión.', null, 0);
-            $auth.logout()
-            .then(function() {
-                $location.path("login");
-                $mdDialog.hide();
-            });
-        }
+        function saveDocument(swLocation) {
+            if (!angular.isFunction(fac.guardar)) {
+                return $q.when();
+            }
 
-        function refreshToken() {
-            if(angular.isDefined(fac.interval)){
-                DataService.get(restUrl+'refrescar')
-                .then(function (respuesta) {
-                    if(angular.isDefined(respuesta)){
-                        $auth.setToken(respuesta.token);
-                        fac.time = getExpirationTime()*60;
-                    }
-                })
+            try {
+                var result = fac.guardar(false, swLocation);
+
+                if (result && angular.isFunction(result.then)) {
+                    return result;
+                }
+
+                return $q.when(result);
+            } catch (error) {
+                Message.error('No se pudo autoguardar el documento.');
+                return $q.reject(error);
             }
         }
 
+        function saveBeforeLogout() {
+            if (pendingSave) {
+                return pendingSave;
+            }
+
+            pendingSave = saveDocument(true).catch(function(error) {
+                Message.error(
+                    'No se pudo guardar automáticamente el documento antes de cerrar la sesión.'
+                );
+
+                return $q.reject(error);
+            });
+
+            return pendingSave;
+        }
+
+        function logout(swInactive) {
+            if (logoutInProgress) {
+                return;
+            }
+
+            logoutInProgress = true;
+            fac.logoutInProgress = true;
+
+            stopInterval();
+            stopAutoSave();
+
+            Storage.setSession('path', $location.path());
+
+            var savePromise = pendingSave || $q.when();
+
+            if (swInactive && !pendingSave) {
+                savePromise = saveBeforeLogout();
+            }
+
+            savePromise
+                .catch(function() {
+                    // La sesión debe cerrarse aunque falle el autoguardado.
+                    return null;
+                })
+                .then(function() {
+                    if (swInactive) {
+                        Message.warning(
+                            'Su sesión ha sido cerrada automáticamente después de ' +
+                            IDLE_MINUTES +
+                            ' minutos de inactividad.',
+                            null,
+                            0
+                        );
+                    }
+
+                    return $auth.logout();
+                })
+                .then(function() {
+                    $location.path('login');
+                    $mdDialog.hide();
+                })
+                .catch(function() {
+                    $location.path('login');
+                });
+        }
+
+        function refreshToken() {
+            if (!angular.isDefined(fac.interval) || logoutInProgress) {
+                return;
+            }
+
+            DataService.get(restUrl + 'refrescar')
+                .then(function(respuesta) {
+                    if (angular.isDefined(respuesta) && respuesta.token) {
+                        $auth.setToken(respuesta.token);
+                    }
+                });
+        }
     }
 })();

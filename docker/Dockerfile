@@ -1,44 +1,41 @@
-FROM node:6.14.4-alpine
+# --- ETAPA 1: Compilación del Frontend ---
+FROM node:6.17.1-alpine AS builder
 
-RUN apk add --no-cache git && \
-    npm install -g gulp bower
+WORKDIR /app
 
+# Instalar dependencias del sistema necesarias para Bower y Git
+RUN apk add --no-cache git python make g++
+
+# Forzar la instalación global de Bower compatible con Node 6
+RUN npm install -g bower@1.8.8
+
+# Copiar archivos de dependencias
 COPY package.json package-lock.json bower.json .bowerrc ./
 
-RUN npm install \
-    && bower install --allow-root
+# Instalar dependencias locales
+RUN npm install && bower install --allow-root
 
+# Copiar el resto del código fuente del frontend
 COPY . .
 
-RUN mv src/app/index.constants.js.sample src/app/index.constants.js \
-    && mv docker/modules.admin.login-ldap.html src/app/modules/admin/login/modules.admin.login.html \
-    && gulp build
+# Preparar constantes y ejecutar compilación + sed
+RUN ./node_modules/.bin/gulp build && \
+    sed -i -e 's/src=maps\//src=/g' dist/index.html && \
+    sed -i -e 's/.js.map/.js/g' dist/index.html && \
+    sed -i -e "s/.js/.js?v=$(date +%s)/g" dist/index.html
 
-## Segundo paso de generacion de la imagen
-
+# --- ETAPA 2: Servidor de Producción (Nginx) ---
 FROM nginx:1.15.12-alpine
-
-ARG FRONTEND_VERSION=1.4.4
-
-LABEL maintainer="Carlos Remuzzi <cremuzzi@agetic.gob.bo>"
-LABEL version=${FRONTEND_VERSION}
-
-ENV BACKEND_URL=http://127.0.0.1:8000
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/default.conf /etc/nginx/conf.d/default.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
+COPY --from=builder /app/dist /usr/share/nginx/html
+
 RUN chown -R nobody:nobody /usr/share/nginx/html
-COPY --chown=nobody:nobody --from=0 /dist /usr/share/nginx/html
 
-RUN ln -sf /dev/stdout /tmp/access.log \
-    && ln -sf /dev/stderr /tmp/error.log
-
-USER nobody
-
-EXPOSE 8000
+EXPOSE 80
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-
 CMD ["nginx", "-g", "daemon off;"]

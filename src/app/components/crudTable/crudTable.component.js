@@ -253,6 +253,14 @@
         }
 
         function openDialog(event, add, item) {
+            item = item || {};
+
+            if (add) {
+                item._usuario_creacion = vm.usuario;
+            } else {
+                item._usuario_modificacion = vm.usuario;
+            }
+
             var config = {
                 event: event,
                 data: item,
@@ -265,6 +273,10 @@
                     if (answer == 'save') {
                         delete item._fecha_creacion;
                         delete item._fecha_modificacion;
+
+                        console.log('UNIDAD antes de guardar:', angular.copy(item));
+                        console.log('USUARIO CRUD:', vm.usuario);
+
                         DataService.save( vm.url, Util.parseSave(item, vm.fieldsData))
                         .then(function(data) {
                             if (data) {

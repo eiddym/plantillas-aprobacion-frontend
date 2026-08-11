@@ -3,12 +3,12 @@
 
   angular
   .module('app')
-  .service('DataService', ['$http', 'Message', 'Util', '$sce', '$log', DataService]);
+  .service('DataService', ['$http', '$q', 'Message', 'Util', '$sce', '$log', DataService]);
 
 
 
   /** @ngInject */
-  function DataService($http, Message, Util, $sce, $log) {
+  function DataService($http, $q, Message, Util, $sce, $log) {
 
     var formly = null;
     var errorConnection = 'No se pudo establecer conexión con el servidor.';
@@ -55,11 +55,16 @@
       .then(function (response) {
         if(response.data){
           return response.data;
-        } else {
-          $log.warn("save->respuesta sin datos");
         }
+
+        $log.warn("save->respuesta sin datos");
+        return $q.reject({
+          status: 0,
+          message: 'El servidor no devolvió datos al guardar.'
+        });
       }).catch(function (error) {
         msgError(error);
+        return $q.reject(error);
       });
     }
 

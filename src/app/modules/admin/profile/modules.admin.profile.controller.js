@@ -47,7 +47,19 @@
 				DataService.get(restUrl + "notificacion/conf_notificacion/?fields=id_conf_notificacion,canal,enviado,observado,derivado,aprobar_ciudadania,aprobados_ciudadania,canal_habilitado&fid_usuario="+vm.getData('id'))
 				.then(function (respuesta) {
 					vm.swEditarCuenta = acc;
-					vm.ca = respuesta.datos.resultado[0];
+					var resultado = respuesta &&
+					                respuesta.datos &&
+					                respuesta.datos.resultado;
+
+					if (!resultado || resultado.length === 0) {
+					        Message.error(
+					                'El usuario no tiene configuración de notificaciones.'
+					        );
+					        vm.ca = null;
+					        return;
+					}
+
+					vm.ca = resultado[0];
 					vm.ca.email = vm.getEmail();
 				})
 
